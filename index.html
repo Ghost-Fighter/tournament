@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>ОПЕРАЦИЯ «ПОСЛЕДНИЙ РАУНД» — турнирная сетка</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Jura:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cy:#2ee6c8; --amb:#ffb547; --red:#ff2e50;
+    --txt:#c6d8df; --dim:#7d97a1; --faint:#4a626d; --line:#223642;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    padding:28px;
+    background:#03050a radial-gradient(900px 500px at 50% 0%, rgba(46,230,200,.06), transparent 65%);
+    font-family:'Jura',sans-serif; color:var(--txt);
+  }
+  .viewport{width:100%; max-width:1620px; overflow-x:auto; border:1px solid #14232c; background:#04070b}
+  .stage{
+    position:relative; width:1550px; height:840px; margin:0 auto;
+    background:
+      linear-gradient(rgba(46,230,200,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(46,230,200,.035) 1px, transparent 1px),
+      #060a0e;
+    background-size:42px 42px, 42px 42px, auto;
+  }
+  .stage::before{ /* виньетка */
+    content:""; position:absolute; inset:0; z-index:8; pointer-events:none;
+    background:radial-gradient(1300px 750px at 50% 42%, transparent 55%, rgba(0,0,0,.55));
+  }
+  .stage::after{ /* сканлайны */
+    content:""; position:absolute; inset:0; z-index:9; pointer-events:none; opacity:.5;
+    background:repeating-linear-gradient(0deg, rgba(255,255,255,.028) 0 1px, transparent 1px 3px);
+  }
+  .corner{position:absolute; width:26px; height:26px; z-index:7; border:2px solid rgba(46,230,200,.45)}
+  .c-tl{top:10px; left:10px; border-right:0; border-bottom:0}
+  .c-tr{top:10px; right:10px; border-left:0; border-bottom:0}
+  .c-bl{bottom:10px; left:10px; border-right:0; border-top:0}
+  .c-br{bottom:10px; right:10px; border-left:0; border-top:0}
+
+  /* ── ШАПКА ─────────────────────────────── */
+  .head{position:absolute; top:18px; left:22px; right:22px; z-index:3; display:flex; justify-content:space-between; align-items:flex-start}
+  .title{font-family:'Russo One'; font-size:26px; letter-spacing:1px; color:#eafff8;
+         text-shadow:2px 0 rgba(255,46,80,.28), -2px 0 rgba(46,230,200,.28)}
+  .title span{color:var(--cy); font-size:15px; letter-spacing:3px; margin-left:10px}
+  .subtitle{margin-top:6px; font-family:'JetBrains Mono'; font-size:10px; letter-spacing:2.5px; color:var(--dim)}
+  .meta{width:300px}
+  .prog-label{display:flex; justify-content:space-between; font-family:'JetBrains Mono'; font-size:10px; letter-spacing:2px; color:var(--dim); margin-bottom:5px}
+  .prog-label b{color:var(--amb)}
+  .prog{position:relative; height:9px; background:#0c151b; border:1px solid var(--line)}
+  .prog i{position:absolute; top:1px; bottom:1px; left:1px; width:0%;
+          background:linear-gradient(90deg,#ffb547,#ff7a1a); box-shadow:0 0 9px rgba(255,150,50,.45)}
+  .prog::after{content:""; position:absolute; inset:0;
+          background:repeating-linear-gradient(90deg, transparent 0 calc(100%/9 - 1px), #04070a calc(100%/9 - 1px) calc(100%/9))}
+  .chips{display:flex; gap:8px; margin-top:8px}
+  .chip{font-family:'JetBrains Mono'; font-size:9.5px; letter-spacing:1.5px; color:var(--dim);
+        border:1px solid #2a3f4a; padding:3px 8px}
+  .chip.live{color:var(--red); border-color:rgba(255,46,80,.5); animation:blink 1.2s ease-in-out infinite}
+
+  /* ── ПОДПИСИ КОЛОНОК ───────────────────── */
+  .colcap{position:absolute; top:96px; z-index:3; display:flex; align-items:center; gap:8px;
+          font-family:'Russo One'; font-size:11px; letter-spacing:2.5px; color:#9fb6bf}
+  .colcap::before{content:""; width:14px; height:3px; background:var(--cy); box-shadow:0 0 7px rgba(46,230,200,.6)}
+  .colcap.gold::before{background:var(--amb); box-shadow:0 0 7px rgba(255,181,71,.6)}
+  .colcap small{font-family:'JetBrains Mono'; font-size:9px; color:var(--faint); letter-spacing:1px}
+
+  /* ── КАРТОЧКИ МАТЧЕЙ ───────────────────── */
+  .match{
+    position:absolute; z-index:3; padding:1px;
+    --edge:linear-gradient(180deg,#33505e,#223642);
+    background:var(--edge);
+    clip-path:polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));
+  }
+  .match.qual{--edge:linear-gradient(180deg,rgba(255,181,71,.8),rgba(255,181,71,.2))}
+  .match.live{--edge:linear-gradient(180deg,rgba(255,46,80,.85),rgba(255,46,80,.25));
+              filter:drop-shadow(0 0 14px rgba(255,46,80,.18)) drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+  .match.champ{--edge:linear-gradient(180deg,#ffcf6e,#8a6a24)}
+  .m-in{
+    clip-path:polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    background:linear-gradient(180deg,#0d151c,#080e13); height:100%; display:flex; flex-direction:column;
+  }
+  .m-head{height:22px; flex:0 0 22px; display:flex; justify-content:space-between; align-items:center;
+          padding:0 10px; font-family:'JetBrains Mono'; font-size:9.5px; letter-spacing:2px;
+          color:#5f7a84; border-bottom:1px solid rgba(70,100,115,.28)}
+  .qual .m-head{background:repeating-linear-gradient(-45deg, rgba(255,181,71,.09) 0 6px, transparent 6px 12px)}
+  .live  .m-head{background:rgba(255,46,80,.09)}
+  .status{padding:1px 6px; border:1px solid; border-radius:2px; letter-spacing:1.5px}
+  .st-done{color:var(--cy); border-color:rgba(46,230,200,.5)}
+  .st-live{color:var(--red); border-color:rgba(255,46,80,.6)}
+  .st-pend{color:var(--faint); border-color:#2a3f4a}
+  .st-q{color:var(--amb); border-color:rgba(255,181,71,.55)}
+  .dot{display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--red);
+       box-shadow:0 0 7px var(--red); margin-right:5px; animation:blink 1.2s ease-in-out infinite}
+  @keyframes blink{50%{opacity:.25}}
+
+  .team{flex:1; display:flex; align-items:center; gap:7px; padding:0 9px; min-width:0}
+  .team + .team{border-top:1px dashed rgba(70,100,115,.35)}
+  .seed{flex:0 0 20px; height:22px; display:grid; place-items:center; background:#0d1a20;
+        border:1px solid #24343e; color:var(--dim); font:600 11px 'JetBrains Mono'}
+  .tag{font:600 9px 'JetBrains Mono'; letter-spacing:1px; color:#59c2b1; padding:2px 4px;
+       border:1px solid rgba(46,230,200,.35); border-radius:2px; background:rgba(46,230,200,.06)}
+  .name{flex:1; min-width:0; font:600 12.5px 'Jura'; letter-spacing:.5px; color:#b9ccd4;
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .score{flex:0 0 32px; height:28px; display:grid; place-items:center; background:#0b141a;
+         border:1px solid #22323c; font:600 13px 'JetBrains Mono'; color:#8ba1ab}
+
+  .team.win{background:linear-gradient(90deg, rgba(46,230,200,.12), transparent 70%);
+            box-shadow:inset 3px 0 0 var(--cy)}
+  .win .name{color:#eafff8; text-shadow:0 0 9px rgba(46,230,200,.35)}
+  .win .score{color:var(--cy); border-color:rgba(46,230,200,.55);
+              box-shadow:0 0 10px rgba(46,230,200,.18), inset 0 0 6px rgba(46,230,200,.12)}
+  .win .seed{color:var(--cy); border-color:rgba(46,230,200,.4)}
+  .team.lose{opacity:.42}
+  .team.known{opacity:.78}
+  .team.tbd{opacity:.55}
+  .tbd .tag{border-style:dashed; color:#54707c; background:none}
+  .tbd .name{color:#4a626d; letter-spacing:1.5px}
+  .match.live .score{color:#ff8a9c; border-color:rgba(255,46,80,.45)}
+
+  /* ── КУБОК ЧЕМПИОНА ────────────────────── */
+  .champ-body{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px}
+  .champ-body svg{filter:drop-shadow(0 0 6px rgba(255,181,71,.6))}
+  .q{font-family:'Russo One'; font-size:42px; line-height:1; color:#ffcf6e;
+     text-shadow:0 0 22px rgba(255,181,71,.55); animation:champ 2.4s ease-in-out infinite}
+  @keyframes champ{50%{text-shadow:0 0 8px rgba(255,181,71,.25); opacity:.85}}
+  .cap{font-family:'JetBrains Mono'; font-size:9px; letter-spacing:3px; color:#b99b52}
+
+  /* ── ЛИНИИ-КОННЕКТОРЫ ──────────────────── */
+  .wires{position:absolute; inset:0; z-index:1}
+  .w-done path{stroke:var(--cy)}
+  .w-live path{stroke:var(--red); stroke-dasharray:5 6; animation:dashflow .8s linear infinite}
+  .w-pend path{stroke:#3a5560; stroke-dasharray:3 8}
+  @keyframes dashflow{to{stroke-dashoffset:-22}}
+
+  /* ── ПОДВАЛ ────────────────────────────── */
+  .foot{position:absolute; left:22px; right:22px; bottom:14px; z-index:3; display:flex;
+        justify-content:space-between; font-family:'JetBrains Mono'; font-size:10px;
+        letter-spacing:1.5px; color:#55707c}
+  .lg{margin-right:18px}
+  .ln{display:inline-block; width:26px; height:0; border-top:2px solid var(--cy);
+      margin-right:8px; vertical-align:middle}
+  .ln.fl{border-top-style:dashed; border-top-color:var(--red)}
+  .ln.dsh{border-top-style:dashed; border-top-color:#3a5560}
+</style>
+</head>
+<body>
+<div class="viewport">
+<div class="stage">
+  <div class="corner c-tl"></div><div class="corner c-tr"></div>
+  <div class="corner c-bl"></div><div class="corner c-br"></div>
+
+  <!-- Шапка -->
+  <div class="head">
+    <div>
+      <div class="title">ОПЕРАЦИЯ «ПОСЛЕДНИЙ РАУНД» <span>// ГРУППОВОЙ ЭТАП</span></div>
+      <div class="subtitle">ТУРНИРНАЯ СЕТКА • ОДИНОЧНОЕ ВЫБЫВАНИЕ • 10 КОМАНД • 9 МАТЧЕЙ</div>
+    </div>
+    <div class="meta">
+      <div class="prog-label"><span>ПРОЙДЕНО МАТЧЕЙ</span><b>0 / 9</b></div>
+      <div class="prog"><i></i></div>
+      <div class="chips">
+        <span class="chip live">● КВАЛИФИКАЦИЯ • В ПРОЦЕССЕ</span>
+        <span class="chip">ФОРМАТ: SINGLE ELIM</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Подписи колонок -->
+  <div class="colcap" style="left:20px">КВАЛИФИКАЦИЯ <small>7–10 МЕСТА</small></div>
+  <div class="colcap" style="left:320px">ЧЕТВЕРТЬФИНАЛ <small>1/4</small></div>
+  <div class="colcap" style="left:640px">ПОЛУФИНАЛ <small>1/2</small></div>
+  <div class="colcap" style="left:960px">ГРАНД-ФИНАЛ</div>
+  <div class="colcap gold" style="left:1280px">ЧЕМПИОН</div>
+
+  <!-- Коннекторы -->
+  <svg class="wires" width="1550" height="840" viewBox="0 0 1550 840" fill="none">
+    <defs>
+      <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="1.8" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <marker id="ah-c" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#2ee6c8"/></marker>
+      <marker id="ah-r" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#ff2e50"/></marker>
+      <marker id="ah-d" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#3a5560"/></marker>
+    </defs>
+    <g filter="url(#glow)" stroke-width="2">
+      <g class="w-done">
+		<path d="M570 360 H595 L605 350 V285 L615 275 H636" marker-end="url(#ah-c)"/>
+		<path d="M570 530 H595 L605 540 V605 L615 615 H636" marker-end="url(#ah-c)"/>
+        <!-- <path d="M250 190 H316" marker-end="url(#ah-c)"/> -->
+        <!-- <path d="M250 700 H316" marker-end="url(#ah-c)"/> -->
+        <!-- <path d="M570 190 H595 L605 200 V265 L615 275 H636" marker-end="url(#ah-c)"/> -->
+      </g>
+      <g class="w-live">
+        <!-- <path d="M570 360 H595 L605 350 V285 L615 275 H636" marker-end="url(#ah-r)"/> -->
+		<path d="m250 190 h316" marker-end="url(#ah-r)"/>
+        <path d="m250 700 h316" marker-end="url(#ah-r)"/>
+      </g>
+      <g class="w-pend">
+		<path d="M570 190 H595 L605 200 V265 L615 275 H636" marker-end="url(#ah-d)"/>
+		
+        
+        <path d="M570 700 H595 L605 690 V625 L615 615 H636" marker-end="url(#ah-d)"/>
+        <path d="M890 275 H915 L925 285 V435 L935 445 H956" marker-end="url(#ah-d)"/>
+        <path d="M890 615 H915 L925 605 V455 L935 445 H956" marker-end="url(#ah-d)"/>
+        <path d="M1210 445 H1276" marker-end="url(#ah-d)"/>
+      </g>
+      <!-- декор -->
+      <g stroke="#2ee6c8" opacity=".18" stroke-width="1.5">
+        <path d="M603 130h14M610 123v14"/><path d="M603 770h14M610 763v14"/>
+        <path d="M923 150h14M930 143v14"/><path d="M923 745h14M930 738v14"/>
+        <path d="M1238 230h14M1245 223v14"/><path d="M1238 660h14M1245 653v14"/>
+      </g>
+      <g font-family="JetBrains Mono" font-size="9" letter-spacing="2" fill="#33505c">
+        <text x="622" y="134">SEC-07</text>
+        <text x="942" y="742">GRID 4-4</text>
+        <text x="1257" y="233">ALT-312</text>
+      </g>
+    </g>
+  </svg>
+
+  <!-- ═══ КВАЛИФИКАЦИЯ ═══ -->
+  <div class="match live" style="left:20px; top:134px; width:230px; height:112px">
+    <div class="m-in">
+      <div class="m-head"><span>КВАЛ-01</span><span class="status st-live"><i class="dot"></i>В ПРОЦЕССЕ</span></div>
+      <div class="team"><span class="seed">7</span><span class="name">1,5Косим</span><span class="score">—</span></div>
+      <div class="team"><span class="seed">10</span><span class="name">TBD 2</span><span class="score">—</span></div>
+    </div>
+  </div>
+  <div class="match live" style="left:20px; top:644px; width:230px; height:112px">
+    <div class="m-in">
+	  <div class="m-head"><span>КВАЛ-02</span><span class="status st-live"><i class="dot"></i>В ПРОЦЕССЕ</span></div>
+      <div class="team"><span class="seed">8</span><span class="name">Алюгаторы</span><span class="score">—</span></div>
+      <div class="team"><span class="seed">9</span><span class="name">Спонсоры чужого РК</span><span class="score">—</span></div>
+    </div>
+  </div>
+
+  <!-- ═══ ЧЕТВЕРТЬФИНАЛЫ ═══ -->
+  <div class="match" style="left:320px; top:134px; width:250px; height:112px">
+    <div class="m-in">
+      <div class="m-head"><span>1/4-01</span><span class="status st-pend">ОЖИДАЕТ</span></div>
+      <div class="team"><span class="seed">1</span><span class="name">13-й элемент</span><span class="score">—</span></div>
+      <div class="team known"><span class="seed">Q1</span><span class="name">ОЖИДАЕТ СОПЕРНИКА</span><span class="score">—</span></div>
+    </div>
+  </div>
+  <div class="match qual" style="left:320px; top:304px; width:250px; height:112px">
+    <div class="m-in">
+      <div class="m-head"><span>1/4-02</span><span class="status st-done">ОЖИДАЕТ</span></div>
+      <div class="team"><span class="seed">4</span><span class="name">PRESSANULI</span><span class="score">—</span></div>
+      <div class="team"><span class="seed">5</span><span class="name">ПЖТ</span><span class="score">—</span></div>
+    </div>
+  </div>
+  <div class="match qual" style="left:320px; top:474px; width:250px; height:112px">
+    <div class="m-in">
+      <div class="m-head"><span>1/4-03</span><span class="status st-done">ОЖИДАЕТ</span></div>
+      <div class="team"><span class="seed">3</span><span class="name">ЦеХ3</span><span class="score">—</span></div>
+      <div class="team"><span class="seed">6</span><span class="name">TBD 1</span><span class="score">—</span></div>
+    </div>
+  </div>
+  <div class="match" style="left:320px; top:644px; width:250px; height:112px">
+    <div class="m-in">
+      <div class="m-head"><span>1/4-04</span><span class="status st-pend">ОЖИДАЕТ</span></div>
+      <div class="team"><span class="seed">2</span><span class="name">Metallurg team</span><span class="score">—</span></div>
+      <div class="team known"><span class="seed">Q2</span><span class="name">ОЖИДАЕТ СОПЕРНИКА</span><span class="score">—</span></div>
+    </div>
+  </div>
+
+  <!-- ═══ ПОЛУФИНАЛЫ ═══ -->
+  <div class="match" style="left:640px; top:219px; width:250px; height:112px">
+    <div class="m-in">
+      <div class="m-head"><span>1/2-01</span><span class="status st-pend">ОЖИДАЕТ</span></div>
+      <div class="team tbd"><span class="seed">?</span><span class="name">ОЖИДАЕТ СОПЕРНИКА</span><span class="score">—</span></div>
+      <div class="team tbd"><span class="seed">?</span><span class="name">ОЖИДАЕТ СОПЕРНИКА</span><span class="score">—</span></div>
+    </div>
+  </div>
+  <div class="match" style="left:640px; top:559px; width:250px; height:112px">
+    <div class="m-in">
+      <div class="m-head"><span>1/2-02</span><span class="status st-pend">ОЖИДАЕТ</span></div>
+      <div class="team tbd"><span class="seed">?</span><span class="name">ОЖИДАЕТ СОПЕРНИКА</span><span class="score">—</span></div>
+      <div class="team tbd"><span class="seed">?</span><span class="name">ОЖИДАЕТ СОПЕРНИКА</span><span class="score">—</span></div>
+    </div>
+  </div>
+
+  <!-- ═══ ГРАНД-ФИНАЛ ═══ -->
+  <div class="match" style="left:960px; top:389px; width:250px; height:112px">
+    <div class="m-in">
+      <div class="m-head"><span>ФИНАЛ</span><span class="status st-pend">BO5</span></div>
+      <div class="team tbd"><span class="seed">?</span><span class="name">ОЖИДАЕТ СОПЕРНИКА</span><span class="score">—</span></div>
+      <div class="team tbd"><span class="seed">?</span><span class="name">ОЖИДАЕТ СОПЕРНИКА</span><span class="score">—</span></div>
+    </div>
+  </div>
+
+  <!-- ═══ ЧЕМПИОН ═══ -->
+  <div class="match champ" style="left:1280px; top:370px; width:250px; height:150px">
+    <div class="m-in">
+      <div class="m-head"><span>ПОБЕДИТЕЛЬ</span><span class="status st-q">TBD</span></div>
+      <div class="champ-body">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ffb547" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M7 4h10v4.5a5 5 0 0 1-10 0zM7 5H4.5a3 3 0 0 0 3.2 4M17 5h2.5a3 3 0 0 1-3.2 4M12 13.5V17M9 17h6l1 3H8z"/>
+        </svg>
+        <div class="q">?</div>
+        <div class="cap">ЖДЁТ СВОЕГО ЧЕМПИОНА</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Подвал -->
+  <div class="foot">
+    <div>
+      <span class="lg"><i class="ln"></i>ПОДТВЕРЖДЁННЫЙ МАТЧ</span>
+      <span class="lg"><i class="ln fl"></i>ИДЁТ СЕЙЧАС</span>
+      <span class="lg"><i class="ln dsh"></i>ОЖИДАЕТ ИГРЫ</span>
+    </div>
+    <div>SEC-07 // GRID 4-4 // СЕТКА v2.7</div>
+  </div>
+</div>
+</div>
+</body>
+</html>
